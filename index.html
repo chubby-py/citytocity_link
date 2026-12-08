@@ -1,0 +1,1685 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIGNIFIER // CITY TO CITY — 雙城符號攻防</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts: Space Grotesk, Inter, Noto Sans TC, JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <!-- 引入 PeerJS 支援真實雙城 P2P 連線與視訊 -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                        display: ['Space Grotesk', 'Noto Sans TC', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        bgDark: '#121316',
+                        cardDark: '#1A1C20',
+                        borderDark: '#2C3038',
+                        amsLime: '#C8FF00',     // Amsterdam 視覺代表色
+                        khhBlue: '#5BA4FC',     // Kaohsiung 視覺代表色
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #121316;
+            color: #F3F4F6;
+            overflow-x: hidden;
+        }
+        /* 自訂極簡滾動條 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #121316;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2C3038;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #4B5563;
+        }
+        /* 網格背景裝飾 */
+        .bg-grid-pattern {
+            background-image: linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 32px 32px;
+        }
+        /* 卡片發光特效 */
+        .glow-lime {
+            box-shadow: 0 0 25px rgba(200, 255, 0, 0.15);
+        }
+        .glow-blue {
+            box-shadow: 0 0 25px rgba(91, 164, 252, 0.15);
+        }
+        /* 進場動畫 */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="bg-bgDark bg-grid-pattern min-h-screen flex flex-col font-sans antialiased selection:bg-amsLime selection:text-bgDark">
+
+    <!-- 頂部導覽列 -->
+    <header class="border-b border-borderDark bg-bgDark/90 backdrop-blur-md sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3 cursor-pointer" onclick="switchView('landing')">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-khhBlue to-amsLime flex items-center justify-center text-bgDark font-display font-bold text-lg">
+                    S
+                </div>
+                <div>
+                    <span class="font-display font-bold tracking-wider text-white text-base sm:text-lg">SIGNIFIER</span>
+                    <span class="hidden sm:inline-block text-xs font-mono text-gray-400 ml-2 border-l border-borderDark pl-2">CITY TO CITY // VSAI</span>
+                </div>
+            </div>
+            
+            <nav class="flex items-center space-x-2 sm:space-x-3">
+                <!-- 連線與視訊快速狀態指示膠囊 -->
+                <button onclick="toggleCommsDrawer()" id="nav-comms-badge" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-cardDark border border-borderDark hover:border-gray-500 text-gray-300 transition flex items-center gap-2">
+                    <span id="header-conn-dot" class="w-2 h-2 rounded-full bg-gray-500"></span>
+                    <span id="header-conn-label" class="hidden md:inline">LIVE LINK: 待機</span>
+                    <span class="md:hidden">連線</span>
+                </button>
+                <button onclick="switchView('landing')" id="nav-landing" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-white bg-cardDark border border-borderDark hover:border-gray-500 transition">
+                    企劃概念
+                </button>
+                <button onclick="switchView('game')" id="nav-game" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-bgDark bg-amsLime hover:bg-opacity-90 transition flex items-center gap-1.5">
+                    <span>啟動雙城對戰</span>
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- ==========================================
+         預留專屬區塊：雙城即時連線與視訊模組 (CITY-TO-CITY LIVE LINK & VIDEO PORTAL)
+         可隨時展開/收合，支援雙分頁或雙裝置 P2P 視訊、語音與房間同步
+         ========================================== -->
+    <section id="comms-portal-wrapper" class="border-b border-borderDark bg-[#15171B]/95 backdrop-blur-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <!-- 模組頂部控制列 -->
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="px-2.5 py-1 rounded-md bg-khhBlue/15 border border-khhBlue/30 text-khhBlue text-[11px] font-mono font-bold tracking-wider">
+                        LIVE LINK // P2P VIDEO & SYNC
+                    </span>
+                    <span id="p2p-status-text" class="text-xs font-mono text-gray-400">
+                        尚未建立雙城視訊連線（支援雙分頁 / 雙裝置同代碼配對）
+                    </span>
+                    <span id="p2p-ping-badge" class="hidden px-2 py-0.5 rounded bg-bgDark border border-borderDark text-[11px] font-mono text-amsLime">
+                        PING: -- ms
+                    </span>
+                </div>
+
+                <!-- 房間代碼與視訊連線控制按鈕 -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex items-center bg-bgDark border border-borderDark rounded-lg px-2.5 py-1">
+                        <span class="text-[11px] font-mono text-gray-500 mr-2">ROOM</span>
+                        <input id="live-room-input" type="text" maxlength="16" value="KHH-AMS-01"
+                            class="w-28 bg-transparent text-xs font-mono font-bold text-white focus:outline-none uppercase" />
+                        <button onclick="copyRoomCode()" title="複製房間代碼" class="text-gray-400 hover:text-white ml-1.5 text-xs font-mono">
+                            複製
+                        </button>
+                    </div>
+
+                    <button onclick="connectCityLink()" id="btn-connect-link"
+                        class="px-3.5 py-1.5 rounded-lg bg-khhBlue text-bgDark font-bold text-xs hover:bg-opacity-90 transition flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>
+                        <span>建立連線</span>
+                    </button>
+
+                    <button onclick="toggleLocalCameraAndMic()" id="btn-toggle-av"
+                        class="px-3.5 py-1.5 rounded-lg bg-cardDark border border-borderDark hover:border-amsLime text-gray-200 font-medium text-xs transition flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5 text-amsLime" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                        <span id="btn-av-label">開啟視訊與語音</span>
+                    </button>
+
+                    <button onclick="toggleCommsDrawer()" id="btn-collapse-comms"
+                        class="px-2.5 py-1.5 rounded-lg bg-bgDark border border-borderDark text-gray-400 hover:text-white text-xs font-mono transition">
+                        收合視窗
+                    </button>
+                </div>
+            </div>
+
+            <!-- 雙城視訊畫面預留槽 (Kaohsiung Local ↔ Amsterdam Remote) -->
+            <div id="comms-video-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+                <!-- 左側視訊槽：LOCAL TERMINAL (本機端) -->
+                <div class="relative rounded-xl bg-bgDark border border-khhBlue/30 overflow-hidden aspect-video max-h-56 w-full flex items-center justify-center group">
+                    <video id="local-city-video" autoplay muted playsinline class="w-full h-full object-cover hidden"></video>
+                    <div id="local-video-standby" class="text-center p-4 space-y-1.5">
+                        <div class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-khhBlue/10 border border-khhBlue/30 text-khhBlue font-mono text-xs font-bold">
+                            LOCAL
+                        </div>
+                        <div class="text-xs font-mono text-gray-300">本機端視訊預留槽 (KAOHSIUNG / HOST)</div>
+                        <div class="text-[11px] text-gray-500">點擊「開啟視訊與語音」啟動鏡頭與麥克風</div>
+                    </div>
+                    <!-- 左下角標籤與音量條 -->
+                    <div class="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-none">
+                        <span class="px-2 py-0.5 rounded bg-bgDark/85 border border-khhBlue/40 text-[10px] font-mono text-khhBlue">
+                            TERMINAL A // LOCAL
+                        </span>
+                        <div class="flex items-center gap-1.5 bg-bgDark/85 border border-borderDark px-2 py-1 rounded">
+                            <span class="text-[9px] font-mono text-gray-400">MIC</span>
+                            <div class="w-12 h-1.5 bg-gray-800 rounded-full overflow-hidden">
+                                <div id="local-mic-meter" class="h-full bg-khhBlue transition-all duration-75" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右側視訊槽：REMOTE CITY (異地對手端) -->
+                <div class="relative rounded-xl bg-bgDark border border-amsLime/30 overflow-hidden aspect-video max-h-56 w-full flex items-center justify-center">
+                    <video id="remote-city-video" autoplay playsinline class="w-full h-full object-cover hidden"></video>
+                    <audio id="remote-city-audio" autoplay playsinline class="hidden"></audio>
+                    <div id="remote-video-standby" class="text-center p-4 space-y-1.5">
+                        <div class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-amsLime/10 border border-amsLime/30 text-amsLime font-mono text-xs font-bold">
+                            REMOTE
+                        </div>
+                        <div class="text-xs font-mono text-gray-300">異地端視訊預留槽 (AMSTERDAM / GUEST)</div>
+                        <div class="text-[11px] text-gray-500">另一分頁或裝置輸入相同 ROOM 代碼即可連線</div>
+                    </div>
+                    <!-- 右下角標籤 -->
+                    <div class="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-none">
+                        <span class="px-2 py-0.5 rounded bg-bgDark/85 border border-amsLime/40 text-[10px] font-mono text-amsLime">
+                            TERMINAL B // REMOTE
+                        </span>
+                        <span id="remote-stream-badge" class="px-2 py-0.5 rounded bg-bgDark/85 border border-borderDark text-[10px] font-mono text-gray-400">
+                            等待遠端訊號...
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 主內容區 -->
+    <main class="flex-grow flex flex-col">
+
+        <!-- ==========================================
+             視圖 1: 企劃概念與規格展示 (Landing View)
+             ========================================== -->
+        <section id="view-landing" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-16 animate-fade-in">
+            
+            <!-- Hero Section -->
+            <div class="text-center max-w-4xl mx-auto space-y-6">
+                <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-cardDark border border-borderDark text-xs font-mono text-gray-300">
+                    <span class="w-2 h-2 rounded-full bg-khhBlue"></span>
+                    <span>KAOHSIUNG (PHYSICAL ARCADE)</span>
+                    <span class="text-gray-500">×</span>
+                    <span class="w-2 h-2 rounded-full bg-amsLime"></span>
+                    <span>AMSTERDAM (REMOTE PLAYER)</span>
+                </div>
+                
+                <h1 class="font-display text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-white leading-tight">
+                    PLAY THE OTHER CITY.<br>
+                    <span class="bg-clip-text text-transparent bg-gradient-to-r from-khhBlue via-white to-amsLime">COMPLETE EACH OTHER'S DAY.</span>
+                </h1>
+                
+                <p class="text-gray-400 text-base sm:text-xl max-w-2xl mx-auto leading-relaxed">
+                    Two cities. Two perspectives. One day.<br>
+                    不是征服另一座城市，而是透過符號學攻防交換視角，理解彼此的日常並完成彼此的一天。
+                </p>
+
+                <div class="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4">
+                    <button onclick="startNewGame()" class="w-full sm:w-auto px-8 py-4 rounded-xl bg-amsLime text-bgDark font-bold text-base sm:text-lg hover:scale-[1.02] active:scale-[0.98] transition shadow-lg shadow-amsLime/20 flex items-center justify-center gap-2">
+                        <span>進入 P0 雙人競技模擬</span>
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                    </button>
+                    <a href="#architecture" class="w-full sm:w-auto px-8 py-4 rounded-xl bg-cardDark border border-borderDark text-gray-200 font-medium text-base hover:border-gray-500 transition text-center">
+                        檢視系統規格與規則
+                    </a>
+                </div>
+            </div>
+
+            <!-- 核心符號學與循環 (Semiotics & Game Loop) -->
+            <div id="architecture" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-cardDark border border-borderDark rounded-2xl p-6 sm:p-8 space-y-4">
+                    <div class="text-xs font-mono text-khhBlue uppercase tracking-wider">01 / SEMIOTICS</div>
+                    <h3 class="text-xl font-bold text-white">能指 → 所指 → 意指</h3>
+                    <p class="text-sm text-gray-400 leading-relaxed">
+                        玩家不是單純猜圖，而是操作城市元素（自行車、騎樓、早餐店、電車），在對方賦予的文化脈絡中重新解讀生活意義。
+                    </p>
+                    <div class="pt-2 flex flex-wrap gap-2 text-xs font-mono">
+                        <span class="px-2.5 py-1 rounded bg-bgDark text-gray-300 border border-borderDark">SIGNIFIER 能指</span>
+                        <span class="px-2.5 py-1 rounded bg-bgDark text-gray-300 border border-borderDark">SIGNIFIED 所指</span>
+                    </div>
+                </div>
+
+                <div class="bg-cardDark border border-borderDark rounded-2xl p-6 sm:p-8 space-y-4">
+                    <div class="text-xs font-mono text-amsLime uppercase tracking-wider">02 / GAME LOOP</div>
+                    <h3 class="text-xl font-bold text-white">TRANSMIT → DISTORT → ASSIMILATE</h3>
+                    <p class="text-sm text-gray-400 leading-relaxed">
+                        <strong class="text-white">傳送：</strong>組合對手城市符號創造情境。<br>
+                        <strong class="text-white">干擾：</strong>在地玩家加入真實天候或文化變數。<br>
+                        <strong class="text-white">吸收：</strong>原玩家辨識變數並重組合理日常。
+                    </p>
+                </div>
+
+                <div class="bg-cardDark border border-borderDark rounded-2xl p-6 sm:p-8 space-y-4">
+                    <div class="text-xs font-mono text-purple-400 uppercase tracking-wider">03 / SCORING (MAX 400)</div>
+                    <h3 class="text-xl font-bold text-white">四個時段，理解計分</h3>
+                    <p class="text-sm text-gray-400 leading-relaxed">
+                        橫跨 <span class="text-white font-mono">08:00 / 12:00 / 18:00 / 23:00</span> 四大生活時段。每回合滿分 100 分（符號辨識 30 + 文化理解 40 + 情境整合 30），不將文化簡化為唯一正解。
+                    </p>
+                </div>
+            </div>
+
+            <!-- 雙入口架構與提案輸出預覽 -->
+            <div class="bg-cardDark border border-borderDark rounded-2xl p-6 sm:p-10">
+                <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
+                    <div class="space-y-4 max-w-xl">
+                        <div class="text-xs font-mono text-gray-400 uppercase">HYBRID PHYSICAL + REMOTE ARCHITECTURE</div>
+                        <h2 class="text-2xl sm:text-3xl font-bold text-white">同一場遊戲，兩種入口與視覺作品</h2>
+                        <p class="text-sm sm:text-base text-gray-400 leading-relaxed">
+                            高雄端透過展場實體機台（TouchDesigner）操作，阿姆斯特丹端透過遠端瀏覽器連線。遊戲結束後，系統將自動生成兩份由異地玩家共同建構的「雙城一日視覺紀錄」。
+                        </p>
+                        <div class="grid grid-cols-2 gap-4 pt-2">
+                            <div class="p-4 rounded-xl bg-bgDark border border-khhBlue/30">
+                                <div class="text-khhBlue font-display font-bold text-sm">PLAYER A / KAOHSIUNG</div>
+                                <div class="text-xs text-gray-400 mt-1">目標：建構 Amsterdam 的一天</div>
+                            </div>
+                            <div class="p-4 rounded-xl bg-bgDark border border-amsLime/30">
+                                <div class="text-amsLime font-display font-bold text-sm">PLAYER B / AMSTERDAM</div>
+                                <div class="text-xs text-gray-400 mt-1">目標：建構 Kaohsiung 的一天</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 提案第11頁視覺作品示意卡 -->
+                    <div class="w-full lg:w-auto flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="bg-[#18191C] border border-borderDark rounded-xl p-5 flex flex-col justify-between space-y-6">
+                            <div>
+                                <div class="font-display font-bold text-xl text-amsLime tracking-wide">AMSTERDAM</div>
+                                <div class="text-xs text-gray-400">through Kaohsiung's eyes</div>
+                            </div>
+                            <div class="grid grid-cols-4 gap-2">
+                                <div class="aspect-square rounded bg-[#22252A] border border-borderDark flex items-center justify-center text-[10px] font-mono text-amsLime">AM</div>
+                                <div class="aspect-square rounded bg-[#22252A] border border-borderDark flex items-center justify-center text-[10px] font-mono text-amsLime">NOON</div>
+                                <div class="aspect-square rounded bg-[#22252A] border border-borderDark flex items-center justify-center text-[10px] font-mono text-amsLime">PM</div>
+                                <div class="aspect-square rounded bg-[#22252A] border border-borderDark flex items-center justify-center text-[10px] font-mono text-amsLime">NIGHT</div>
+                            </div>
+                            <div class="text-[11px] font-mono text-white font-bold tracking-wider border-t border-borderDark pt-3">
+                                DAY COMPLETED / SCORE
+                            </div>
+                        </div>
+
+                        <div class="bg-[#18191C] border border-borderDark rounded-xl p-5 flex flex-col justify-between space-y-6">
+                            <div>
+                                <div class="font-display font-bold text-xl text-khhBlue tracking-wide">KAOHSIUNG</div>
+                                <div class="text-xs text-gray-400">through Amsterdam's eyes</div>
+                            </div>
+                            <div class="grid grid-cols-4 gap-2">
+                                <div class="aspect-square rounded bg-[#22252A] border border-borderDark flex items-center justify-center text-[10px] font-mono text-khhBlue">AM</div>
+                                <div class="aspect-square rounded bg-[#22252A] border border-borderDark flex items-center justify-center text-[10px] font-mono text-khhBlue">NOON</div>
+                                <div class="aspect-square rounded bg-[#22252A] border border-borderDark flex items-center justify-center text-[10px] font-mono text-khhBlue">PM</div>
+                                <div class="aspect-square rounded bg-[#22252A] border border-borderDark flex items-center justify-center text-[10px] font-mono text-khhBlue">NIGHT</div>
+                            </div>
+                            <div class="text-[11px] font-mono text-white font-bold tracking-wider border-t border-borderDark pt-3">
+                                DAY COMPLETED / SCORE
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==========================================
+             視圖 2: 雙人競技遊戲舞台 (Game Stage View)
+             ========================================== -->
+        <section id="view-game" class="hidden flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 flex flex-col justify-between animate-fade-in">
+            
+            <!-- 頂部狀態儀表板 (Room ID, Round, Scores) -->
+            <div class="bg-cardDark border border-borderDark rounded-2xl p-4 sm:p-5 mb-6">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <!-- 房間與時段資訊 -->
+                    <div class="flex items-center space-x-3">
+                        <span class="px-2.5 py-1 rounded bg-bgDark border border-borderDark text-xs font-mono text-gray-400">
+                            ROOM: <strong class="text-white" id="room-id-display">KHH-AMS-01</strong>
+                        </span>
+                        <div class="flex items-center space-x-1.5" id="timeline-dots">
+                            <!-- 動態產生 4 個時段指示器 -->
+                        </div>
+                    </div>
+
+                    <!-- 即時分數對比 -->
+                    <div class="flex items-center space-x-4 sm:space-x-6 w-full sm:w-auto justify-between sm:justify-end">
+                        <div class="flex items-center space-x-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-khhBlue"></span>
+                            <span class="text-xs sm:text-sm font-medium text-gray-300">高雄玩家 (建構AMS):</span>
+                            <span id="score-khh" class="font-mono font-bold text-lg text-khhBlue">0</span>
+                        </div>
+                        <div class="text-gray-600 font-mono text-xs">VS</div>
+                        <div class="flex items-center space-x-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-amsLime"></span>
+                            <span class="text-xs sm:text-sm font-medium text-gray-300">阿姆斯特丹玩家 (建構KHH):</span>
+                            <span id="score-ams" class="font-mono font-bold text-lg text-amsLime">0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 遊戲主舞台容器 (動態渲染各階段畫面) -->
+            <div id="game-arena" class="flex-grow flex flex-col justify-center">
+                <!-- 由 JavaScript 動態注入目前階段的 UI -->
+            </div>
+
+        </section>
+
+        <!-- ==========================================
+             視圖 3: 終局視覺海報輸出 (Final Output View)
+             ========================================== -->
+        <section id="view-result" class="hidden max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10 animate-fade-in">
+            
+            <div class="text-center space-y-3">
+                <div class="inline-block px-3 py-1 rounded-full bg-cardDark border border-borderDark text-xs font-mono text-amsLime">
+                    DAY COMPLETED // FINAL ASSIMILATION REPORT
+                </div>
+                <h2 class="font-display text-3xl sm:text-5xl font-bold text-white" id="winner-headline">
+                    雙城日常建構完成
+                </h2>
+                <p class="text-gray-400 text-sm sm:text-base max-w-xl mx-auto" id="winner-subtext">
+                    透過四個時段的符號傳遞與文化干擾，兩位玩家共同編織出了跨越歐亞的一日生活切片。
+                </p>
+            </div>
+
+            <!-- 雙城視覺海報並排展示 (對應提案第 11 頁) -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8" id="final-posters-container">
+                <!-- 海報 A: AMSTERDAM through Kaohsiung's eyes -->
+                <!-- 海報 B: KAOHSIUNG through Amsterdam's eyes -->
+            </div>
+
+            <!-- 底部操作按鈕 -->
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
+                <button onclick="startNewGame()" class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-amsLime text-bgDark font-bold hover:bg-opacity-90 transition">
+                    重新開始新的一天
+                </button>
+                <button onclick="copySummaryToClipboard()" class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-cardDark border border-borderDark text-white font-medium hover:border-gray-500 transition flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                    <span>複製雙城一日戰報</span>
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 自訂通知提示框 (取代 alert) -->
+    <div id="toast-box" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-cardDark border border-amsLime/50 text-white px-5 py-3.5 rounded-xl shadow-2xl flex items-center space-x-3">
+            <span class="w-2.5 h-2.5 rounded-full bg-amsLime animate-ping"></span>
+            <span id="toast-message" class="text-sm font-medium">提示訊息</span>
+        </div>
+    </div>
+
+    <!-- 頁尾 -->
+    <footer class="border-t border-borderDark py-6 mt-12 text-center text-xs font-mono text-gray-500">
+        SIGNIFIER // CITY TO CITY — KAOHSIUNG × AMSTERDAM HYBRID INTERACTION PROTOTYPE
+    </footer>
+
+    <!-- ==========================================
+         遊戲邏輯與雙城 P2P 連線視訊腳本 (JavaScript)
+         ========================================== -->
+    <script>
+        /**
+         * ------------------------------------------------------------------------
+         * PART A: 雙城連線與視訊模組 (PeerJS WebRTC + Web Audio API)
+         * ------------------------------------------------------------------------
+         */
+        const commsState = {
+            peer: null,
+            dataConn: null,
+            mediaConn: null,
+            localStream: null,
+            pingTimer: null,
+            audioCtx: null,
+            micAnimId: null,
+            isDrawerOpen: true
+        };
+
+        function toggleCommsDrawer() {
+            const grid = document.getElementById('comms-video-grid');
+            const btn = document.getElementById('btn-collapse-comms');
+            commsState.isDrawerOpen = !commsState.isDrawerOpen;
+            if (commsState.isDrawerOpen) {
+                grid.classList.remove('hidden');
+                btn.textContent = '收合視窗';
+            } else {
+                grid.classList.add('hidden');
+                btn.textContent = '展開視訊';
+            }
+        }
+
+        function copyRoomCode() {
+            const roomInput = document.getElementById('live-room-input');
+            const code = roomInput.value.trim().toUpperCase() || 'KHH-AMS-01';
+            roomInput.value = code;
+            document.getElementById('room-id-display').textContent = code;
+
+            const temp = document.createElement('textarea');
+            temp.value = code;
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand('copy');
+                showToast(`已複製房間代碼「${code}」，請在另一端輸入相同代碼連線！`);
+            } catch (e) {
+                showToast('複製失敗，請手動選取複製');
+            }
+            document.body.removeChild(temp);
+        }
+
+        function updateLinkIndicators(status, text) {
+            const dot = document.getElementById('header-conn-dot');
+            const headerLabel = document.getElementById('header-conn-label');
+            const statusText = document.getElementById('p2p-status-text');
+
+            statusText.textContent = text;
+            if (status === 'connected') {
+                dot.className = 'w-2 h-2 rounded-full bg-amsLime animate-pulse';
+                headerLabel.textContent = 'LIVE LINK: 已配對';
+            } else if (status === 'waiting') {
+                dot.className = 'w-2 h-2 rounded-full bg-khhBlue animate-pulse';
+                headerLabel.textContent = 'LIVE LINK: 等待對手';
+            } else if (status === 'error') {
+                dot.className = 'w-2 h-2 rounded-full bg-red-500';
+                headerLabel.textContent = 'LIVE LINK: 異常';
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-gray-500';
+                headerLabel.textContent = 'LIVE LINK: 待機';
+            }
+        }
+
+        function connectCityLink() {
+            if (!window.Peer) {
+                updateLinkIndicators('error', 'PeerJS 載入失敗，請檢查網路連線');
+                return;
+            }
+
+            const roomInput = document.getElementById('live-room-input');
+            const roomCode = (roomInput.value.trim() || 'KHH-AMS-01').replace(/[^a-zA-Z0-9-]/g, '').toUpperCase();
+            roomInput.value = roomCode;
+            document.getElementById('room-id-display').textContent = roomCode;
+
+            const hostId = `SIGNIFIER-${roomCode}-KHH`;
+            const guestId = `SIGNIFIER-${roomCode}-AMS`;
+
+            if (commsState.peer && !commsState.peer.destroyed) {
+                commsState.peer.destroy();
+            }
+
+            updateLinkIndicators('waiting', `正在連接雙城信令節點 (ROOM: ${roomCode})...`);
+
+            const initPeerNode = (targetId, role) => {
+                const peer = new Peer(targetId, { debug: 1 });
+
+                peer.on('open', () => {
+                    commsState.peer = peer;
+                    if (role === 'host') {
+                        updateLinkIndicators('waiting', `已建立房間 [${roomCode}] (高雄端 Host)，等待阿姆斯特丹端加入...`);
+                        showToast(`房間 ${roomCode} 已就緒，等待另一端連線！`);
+                    } else {
+                        updateLinkIndicators('waiting', `正在配對房間 [${roomCode}] 主機...`);
+                        const conn = peer.connect(hostId, { reliable: true });
+                        bindDataChannel(conn);
+
+                        if (commsState.localStream) {
+                            const call = peer.call(hostId, commsState.localStream);
+                            bindMediaStream(call);
+                        }
+                    }
+                });
+
+                peer.on('connection', (conn) => {
+                    bindDataChannel(conn);
+                });
+
+                peer.on('call', (call) => {
+                    call.answer(commsState.localStream || new MediaStream());
+                    bindMediaStream(call);
+                });
+
+                peer.on('error', (err) => {
+                    if (err.type === 'unavailable-id' && role === 'host') {
+                        peer.destroy();
+                        initPeerNode(guestId, 'guest');
+                    } else {
+                        updateLinkIndicators('error', `連線狀態提示：${err.type}`);
+                    }
+                });
+            };
+
+            initPeerNode(hostId, 'host');
+        }
+
+        function bindDataChannel(conn) {
+            commsState.dataConn = conn;
+            const pingBadge = document.getElementById('p2p-ping-badge');
+
+            conn.on('open', () => {
+                updateLinkIndicators('connected', `雙城 P2P 已成功連線！(${conn.peer})`);
+                pingBadge.classList.remove('hidden');
+                showToast('雙城連線已建立！可即時語音視訊並同步狀態。');
+
+                if (commsState.pingTimer) clearInterval(commsState.pingTimer);
+                const sendPing = () => {
+                    if (conn.open) conn.send({ type: 'ping', ts: performance.now() });
+                };
+                sendPing();
+                commsState.pingTimer = setInterval(sendPing, 2500);
+
+                // 若本地已開啟鏡頭，立即同步串流給對方
+                if (commsState.localStream && commsState.peer) {
+                    const call = commsState.peer.call(conn.peer, commsState.localStream);
+                    bindMediaStream(call);
+                }
+            });
+
+            conn.on('data', (payload) => {
+                if (!payload || typeof payload !== 'object') return;
+                if (payload.type === 'ping') {
+                    conn.send({ type: 'pong', ts: payload.ts });
+                } else if (payload.type === 'pong') {
+                    const rtt = Math.max(1, Math.round(performance.now() - payload.ts));
+                    pingBadge.textContent = `PING: ${rtt} ms`;
+                } else if (payload.type === 'av-updated') {
+                    if (commsState.localStream && commsState.peer) {
+                        const call = commsState.peer.call(conn.peer, commsState.localStream);
+                        bindMediaStream(call);
+                    }
+                }
+            });
+
+            conn.on('close', () => {
+                if (commsState.pingTimer) clearInterval(commsState.pingTimer);
+                pingBadge.classList.add('hidden');
+                updateLinkIndicators('waiting', '遠端玩家已離線，等待重新加入...');
+                document.getElementById('remote-city-video').classList.add('hidden');
+                document.getElementById('remote-video-standby').classList.remove('hidden');
+                document.getElementById('remote-stream-badge').textContent = '等待遠端訊號...';
+            });
+        }
+
+        function bindMediaStream(call) {
+            if (!call) return;
+            commsState.mediaConn = call;
+
+            call.on('stream', (remoteStream) => {
+                const remoteVideo = document.getElementById('remote-city-video');
+                const remoteStandby = document.getElementById('remote-video-standby');
+                const remoteAudio = document.getElementById('remote-city-audio');
+                const badge = document.getElementById('remote-stream-badge');
+
+                if (remoteStream.getVideoTracks().length > 0) {
+                    remoteVideo.srcObject = remoteStream;
+                    remoteVideo.classList.remove('hidden');
+                    remoteStandby.classList.add('hidden');
+                    remoteVideo.play().catch(() => {});
+                    badge.textContent = '視訊串流中';
+                    badge.className = 'px-2 py-0.5 rounded bg-amsLime/20 border border-amsLime/50 text-[10px] font-mono text-amsLime';
+                } else if (remoteStream.getAudioTracks().length > 0) {
+                    remoteAudio.srcObject = remoteStream;
+                    remoteAudio.play().catch(() => {});
+                    badge.textContent = '僅語音串流中';
+                }
+            });
+        }
+
+        async function toggleLocalCameraAndMic() {
+            const btnLabel = document.getElementById('btn-av-label');
+            const localVideo = document.getElementById('local-city-video');
+            const localStandby = document.getElementById('local-video-standby');
+
+            // 若已開啟則關閉釋放裝置
+            if (commsState.localStream) {
+                if (commsState.micAnimId) cancelAnimationFrame(commsState.micAnimId);
+                commsState.localStream.getTracks().forEach(t => t.stop());
+                commsState.localStream = null;
+                localVideo.srcObject = null;
+                localVideo.classList.add('hidden');
+                localStandby.classList.remove('hidden');
+                document.getElementById('local-mic-meter').style.width = '0%';
+                btnLabel.textContent = '開啟視訊與語音';
+                showToast('已關閉本機鏡頭與麥克風');
+                return;
+            }
+
+            // 展開視訊區塊確保使用者看到畫面
+            if (!commsState.isDrawerOpen) toggleCommsDrawer();
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: { ideal: 640 }, height: { ideal: 360 } },
+                    audio: { echoCancellation: true, noiseSuppression: true }
+                });
+                commsState.localStream = stream;
+                localVideo.srcObject = stream;
+                localVideo.classList.remove('hidden');
+                localStandby.classList.add('hidden');
+                await localVideo.play();
+
+                btnLabel.textContent = '關閉視訊與語音';
+                startLocalMicMeter(stream);
+                showToast('本機鏡頭與麥克風已啟動！');
+
+                // 若尚未連線則自動建立 P2P 連線，或通知已連線對手
+                if (!commsState.peer || commsState.peer.destroyed) {
+                    connectCityLink();
+                } else if (commsState.dataConn && commsState.dataConn.open) {
+                    const call = commsState.peer.call(commsState.dataConn.peer, stream);
+                    bindMediaStream(call);
+                    commsState.dataConn.send({ type: 'av-updated' });
+                }
+            } catch (err) {
+                showToast(`無法存取鏡頭或麥克風：${err.message}`);
+            }
+        }
+
+        function startLocalMicMeter(stream) {
+            if (commsState.audioCtx) commsState.audioCtx.close().catch(() => {});
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            const ctx = new AudioCtx();
+            const src = ctx.createMediaStreamSource(stream);
+            const analyser = ctx.createAnalyser();
+            analyser.fftSize = 256;
+            src.connect(analyser);
+            commsState.audioCtx = ctx;
+
+            const data = new Uint8Array(analyser.frequencyBinCount);
+            const meter = document.getElementById('local-mic-meter');
+
+            const tick = () => {
+                if (!commsState.localStream) return;
+                analyser.getByteTimeDomainData(data);
+                let sum = 0;
+                for (let i = 0; i < data.length; i++) {
+                    const v = (data[i] - 128) / 128;
+                    sum += v * v;
+                }
+                const pct = Math.min(100, Math.round(Math.sqrt(sum / data.length) * 350));
+                meter.style.width = `${pct}%`;
+                commsState.micAnimId = requestAnimationFrame(tick);
+            };
+            tick();
+        }
+
+        /**
+         * ------------------------------------------------------------------------
+         * PART B: 雙城符號與情境題庫 (完全對應企劃書第 5, 7, 8, 9 頁設計)
+         * 四個時段：08:00 MORNING, 12:00 NOON, 18:00 EVENING, 23:00 NIGHT
+         * ------------------------------------------------------------------------
+         */
+        const GAME_ROUNDS = [
+            {
+                id: 'AM',
+                time: '08:00',
+                label: 'MORNING',
+                theme: '早餐 / 通勤',
+                khhBuildsAms: {
+                    targetCity: 'AMSTERDAM',
+                    builder: 'KAOHSIUNG',
+                    defender: 'AMSTERDAM',
+                    prompt: '阿姆斯特丹的清晨運河畔微涼，當地人如何展開通勤與早餐的一天？',
+                    signifiers: [
+                        { id: 'bike', icon: '🚲', name: '荷蘭單車', tag: '通勤主力' },
+                        { id: 'coffee', icon: '☕', name: '外帶黑咖啡', tag: '快速提神' },
+                        { id: 'canal', icon: '🌉', name: '運河石橋', tag: '城市地景' },
+                        { id: 'stroop', icon: '🧇', name: '荷蘭焦糖煎餅', tag: '甜食能量' },
+                        { id: 'herring', icon: '🐟', name: '生鯡魚攤', tag: '傳統小吃' },
+                        { id: 'tulip', icon: '🌷', name: '早市鬱金香', tag: '生活儀式' }
+                    ],
+                    distortions: [
+                        {
+                            id: 'rain_wind',
+                            icon: '🌧️🧥',
+                            title: '突然颳起北海陣雨與強風',
+                            contextHint: '荷蘭天氣一天變四季，撐傘會被吹翻，當地人必須穿上防水長版雨衣或改搭路面電車。',
+                            options: [
+                                { text: '穿上防水雨衣繼續騎單車，或改搭 Tram 路面電車避雨通勤', isIdeal: true, feedback: '精準理解！荷蘭人不撐傘，雨衣與電車才是雨天通勤正解。' },
+                                { text: '停在運河邊撐著折疊傘慢慢享用露天野餐', isIdeal: false, feedback: '在阿姆斯特丹強風中撐傘很容易開花，露天野餐也不符合早晨節奏。' },
+                                { text: '直接改叫計程車並放棄所有早晨行程', isIdeal: false, feedback: '荷蘭計程車極為昂貴，日常通勤幾乎不會這樣選擇。' }
+                            ]
+                        },
+                        {
+                            id: 'rush_ferry',
+                            icon: '⛴️🔔',
+                            title: '中央車站後方免費渡輪即將開船',
+                            contextHint: '住在北岸 (Noord) 的居民必須推著單車擠上免費渡輪跨過 IJ 河進市區。',
+                            options: [
+                                { text: '單手拿咖啡、牽著單車隨人潮快步騎上免費通勤渡輪', isIdeal: true, feedback: '完美捕捉阿姆斯特丹北岸通勤族的日常風景！' },
+                                { text: '買一張昂貴的觀光遊船票繞行運河一小時', isIdeal: false, feedback: '觀光運河船與通勤渡輪是完全不同的生活脈絡。' },
+                                { text: '在船塢旁點一份生鯡魚配啤酒當作早晨第一餐', isIdeal: false, feedback: '生鯡魚與啤酒通常是午後或週末市集的享受。' }
+                            ]
+                        }
+                    ]
+                },
+                amsBuildsKhh: {
+                    targetCity: 'KAOHSIUNG',
+                    builder: 'AMSTERDAM',
+                    defender: 'KAOHSIUNG',
+                    prompt: '南台灣的陽光早晨已經充滿熱度，高雄人如何在街頭完成早餐與通勤？',
+                    signifiers: [
+                        { id: 'scooter', icon: '🛵', name: '機車瀑布', tag: '移動自由' },
+                        { id: 'breakfast_shop', icon: '🥪', name: '傳統美而美', tag: '人情味早餐' },
+                        { id: 'arcade', icon: '🏛️', name: '透天厝騎樓', tag: '遮陽空間' },
+                        { id: 'milktea', icon: '🧋', name: '大冰奶', tag: '在地靈魂' },
+                        { id: 'mrt', icon: '🚇', name: '美麗島捷運', tag: '大眾運輸' },
+                        { id: 'harbor_sun', icon: '☀️', name: '港都晨光', tag: '熱帶氣候' }
+                    ],
+                    distortions: [
+                        {
+                            id: 'morning_heat',
+                            icon: '🥵☀️',
+                            title: '上午八點氣溫已飆破 30 度烈日',
+                            contextHint: '高雄早晨紫外線強烈，騎車必須全副武裝防曬，買早餐講求快速外帶。',
+                            options: [
+                                { text: '穿防曬外套騎機車停在騎樓下，喊一聲「老闆娘大冰奶跟蛋餅外帶！」', isIdeal: true, feedback: '地道高雄魂！騎樓遮陽、機車臨停與大冰奶是完美組合。' },
+                                { text: '在沒有遮蔽的柏油路邊慢慢散步一小時曬太陽', isIdeal: false, feedback: '高雄早晨的烈日會讓人瞬間中暑，當地人都躲在騎樓陰影下。' },
+                                { text: '點一杯熱紅酒配起司拼盤坐在馬路邊', isIdeal: false, feedback: '這比較像是歐洲冬天的早晨，而非南台灣。' }
+                            ]
+                        },
+                        {
+                            id: 'two_stage_turn',
+                            icon: '↪️🚦',
+                            title: '遇到大路口需要「機車兩段式左轉」',
+                            contextHint: '高雄道路筆直寬敞，通勤尖峰時刻待轉區會停滿數十台機車。',
+                            options: [
+                                { text: '跟著車流切進待轉區等紅燈，順便喝一口掛在掛勾上的早餐飲料', isIdeal: true, feedback: '完全掌握台灣機車通勤族的真實生活節奏！' },
+                                { text: '直接從最外側車道橫切三個車道左轉', isIdeal: false, feedback: '這在高雄大路口非常危險且違規。' },
+                                { text: '把機車扛上天橋走過去', isIdeal: false, feedback: '機車無法上人行天橋喔！' }
+                            ]
+                        }
+                    ]
+                }
+            },
+            {
+                id: 'NOON',
+                time: '12:00',
+                label: 'NOON',
+                theme: '飲食 / 工作',
+                khhBuildsAms: {
+                    targetCity: 'AMSTERDAM',
+                    builder: 'KAOHSIUNG',
+                    defender: 'AMSTERDAM',
+                    prompt: '正午十二點，阿姆斯特丹的上班族與學生如何解決午餐與午休？',
+                    signifiers: [
+                        { id: 'broodje', icon: '🥖', name: '冷起司三明治', tag: '極簡午餐' },
+                        { id: 'park_bench', icon: '🌳', name: '馮德爾公園長椅', tag: '陽光午休' },
+                        { id: 'milk', icon: '🥛', name: '紙盒鮮奶', tag: '荷蘭標配' },
+                        { id: 'laptop', icon: '💻', name: '運河邊咖啡廳', tag: '遠端工作' },
+                        { id: 'fries', icon: '🍟', name: '荷蘭厚薯條', tag: '街頭熱食' },
+                        { id: 'tram', icon: '🚋', name: '叮叮路面電車', tag: '城市動脈' }
+                    ],
+                    distortions: [
+                        {
+                            id: 'rare_sun',
+                            icon: '🌤️😎',
+                            title: '難得出現無雲的 20 度暖陽',
+                            contextHint: '只要太陽露臉，荷蘭人絕對不會待在室內吃便當，一定會衝向戶外草地行光合作用。',
+                            options: [
+                                { text: '帶著自備的冷起司三明治與鮮奶，衝到公園草地或運河邊曬太陽聊天', isIdeal: true, feedback: '太懂荷蘭了！陽光對阿姆斯特丹人來說比熱食更重要。' },
+                                { text: '拉上辦公室百葉窗，開強冷氣吃滾燙的麻辣火鍋', isIdeal: false, feedback: '荷蘭辦公室少有冷氣，中午也沒有吃熱火鍋的文化。' },
+                                { text: '在辦公桌上趴著午睡一小時（關燈睡午覺）', isIdeal: false, feedback: '歐洲職場普遍沒有趴桌午睡習慣，午休通常只有 30 分鐘快速吃冷食。' }
+                            ]
+                        },
+                        {
+                            id: 'thirty_min_lunch',
+                            icon: '⏱️🧀',
+                            title: '午休時間只有短短 30 分鐘',
+                            contextHint: '荷蘭人習慣把時間留給下班後的私人生活，因此午餐極度講求效率。',
+                            options: [
+                                { text: '從背包拿出早上在家抹好花生醬或起司的麵包，邊走邊吃快速解決', isIdeal: true, feedback: '精準！Broodje Kaas（起司麵包）是荷蘭午餐的靈魂。' },
+                                { text: '去高級餐廳點三道式法式料理吃兩個半小時', isIdeal: false, feedback: '平日中午荷蘭人不會花這麼多時間在正式餐飲上。' },
+                                { text: '搭車去郊區農莊現擠牛奶做起司', isIdeal: false, feedback: '這已經變成週末一日遊了！' }
+                            ]
+                        }
+                    ]
+                },
+                amsBuildsKhh: {
+                    targetCity: 'KAOHSIUNG',
+                    builder: 'AMSTERDAM',
+                    defender: 'KAOHSIUNG',
+                    prompt: '正午烈日當空，高雄的上班族與勞工如何享受豐盛的午餐與午休？',
+                    signifiers: [
+                        { id: 'bento', icon: '🍱', name: '排骨便當', tag: '澎湃熱食' },
+                        { id: 'hand_shaken', icon: '🥤', name: '手搖微糖去冰', tag: '續命神器' },
+                        { id: 'ac_room', icon: '❄️', name: '冷氣開放小吃店', tag: '避暑綠洲' },
+                        { id: 'nap', icon: '😴', name: '午休關燈小睡', tag: '充電文化' },
+                        { id: 'duck_rice', icon: '🦆', name: '鹽埕鴨肉飯', tag: '在地老店' },
+                        { id: 'light_rail', icon: '🚊', name: '環狀輕軌', tag: '綠色廊道' }
+                    ],
+                    distortions: [
+                        {
+                            id: 'noon_typhoon_rain',
+                            icon: '⛈️🍜',
+                            title: '午後雷陣雨突然傾盆而下',
+                            contextHint: '夏天中午常有急促的西北雨，外送平台大塞車，騎樓與騎樓之間的移動成為考驗。',
+                            options: [
+                                { text: '衝進公司樓下有冷氣的便當店內用，順便帶一杯手搖飲回辦公室午睡', isIdeal: true, feedback: '完全符合台灣上班族的生存智慧！熱便當＋冷氣＋午睡缺一不可。' },
+                                { text: '冒雨坐在戶外公園長椅上啃冷麵包', isIdeal: false, feedback: '台灣人中午一定要吃熱食，更不會在雷陣雨中吃冷麵包。' },
+                                { text: '直接下班回家因為下午沒人工作', isIdeal: false, feedback: '午後雷陣雨只是日常，下午還要繼續打拚呢！' }
+                            ]
+                        },
+                        {
+                            id: 'bento_rush',
+                            icon: '🔥🥢',
+                            title: '12:05 便當店門口已經大排長龍',
+                            contextHint: '高雄便當份量大、配菜豐富，還可以免費包熱湯或紅茶。',
+                            options: [
+                                { text: '熟練地選三樣配菜加主菜，順手打包一袋免費紫菜蛋花湯回公司', isIdeal: true, feedback: '內行！包免費熱湯跟紅茶是台灣便當店的經典體驗。' },
+                                { text: '只買一顆蘋果當作整個下午的能量來源', isIdeal: false, feedback: '在高雄中午只吃一顆蘋果可是會被同事關心的！' },
+                                { text: '要求老闆把排骨做成生食沙拉', isIdeal: false, feedback: '台式炸排骨就是要熱騰騰才好吃。' }
+                            ]
+                        }
+                    ]
+                }
+            },
+            {
+                id: 'EVENING',
+                time: '18:00',
+                label: 'EVENING',
+                theme: '交通 / 社交',
+                khhBuildsAms: {
+                    targetCity: 'AMSTERDAM',
+                    builder: 'KAOHSIUNG',
+                    defender: 'AMSTERDAM',
+                    prompt: '傍晚六點準時下班！阿姆斯特丹的街頭與運河邊充滿了什麼樣的社交氣氛？',
+                    signifiers: [
+                        { id: 'borrel', icon: '🍺', name: 'Borrel 聚會', tag: '下班小酌' },
+                        { id: 'bitterballen', icon: '🧆', name: '荷蘭炸肉丸', tag: '經典下酒菜' },
+                        { id: 'terrace', icon: '🪑', name: '運河露天座', tag: '街頭社交' },
+                        { id: 'sunset_canal', icon: '🌇', name: '晚霞倒影', tag: '魔幻時刻' },
+                        { id: 'museum', icon: '🖼️', name: '博物館廣場', tag: '藝文日常' },
+                        { id: 'cargo_bike', icon: '🚲', name: '親子貨運單車', tag: '家庭接送' }
+                    ],
+                    distortions: [
+                        {
+                            id: 'friday_borrel',
+                            icon: '🍻🗣️',
+                            title: '同事揪團「VrijMiBo」（週五下午小酌）',
+                            contextHint: '荷蘭人下班極準時，喜歡在酒吧外圍站著喝酒聊天（Borrel），通常只點飲料與小份炸物，各自回家吃晚餐。',
+                            options: [
+                                { text: '和同事站在運河邊酒吧門口喝一杯生啤、配芥末醬吃熱騰騰的 Bitterballen 炸肉丸', isIdeal: true, feedback: '道地荷蘭文化！Bitterballen 沾黃芥末配啤酒是 Borrel 的靈魂。' },
+                                { text: '跟同事去熱炒店拼酒拼到半夜兩點並搶著幫所有人買單', isIdeal: false, feedback: '荷蘭習慣「Go Dutch (AA制)」，且通常小酌一兩杯就會各自回家吃晚餐。' },
+                                { text: '繼續留在辦公室加班到晚上九點', isIdeal: false, feedback: '在阿姆斯特丹，六點還在辦公室會被認為效率不佳。' }
+                            ]
+                        },
+                        {
+                            id: 'summer_long_day',
+                            icon: '☀️🕘',
+                            title: '夏令時間晚上九點天色依然明亮',
+                            contextHint: '高緯度的阿姆斯特丹夏天日照極長，傍晚六點彷彿還是下午。',
+                            options: [
+                                { text: '開著小型電動船在運河上與朋友野餐、聽音樂享受漫長黃昏', isIdeal: true, feedback: '太浪漫了！開船逛運河是阿姆斯特丹人最愛的傍晚社交。' },
+                                { text: '因為天黑了所以趕快回家睡覺', isIdeal: false, feedback: '夏天的阿姆斯特丹晚上九點多才天黑喔！' },
+                                { text: '去逛通宵營業的傳統海鮮大排檔', isIdeal: false, feedback: '荷蘭商店與市集傍晚五六點就陸續打烊了。' }
+                            ]
+                        }
+                    ]
+                },
+                amsBuildsKhh: {
+                    targetCity: 'KAOHSIUNG',
+                    builder: 'AMSTERDAM',
+                    defender: 'KAOHSIUNG',
+                    prompt: '傍晚六點，海風吹散暑氣，高雄的港灣與街道轉變為熱鬧的夜生活序曲。',
+                    signifiers: [
+                        { id: 'night_market', icon: '🏮', name: '瑞豐/六合夜市', tag: '庶民美食' },
+                        { id: 'pier2', icon: '🎨', name: '駁二藝術特區', tag: '港濱散步' },
+                        { id: 'ferry_cjin', icon: '⛴️', name: '旗津渡輪', tag: '海風夕陽' },
+                        { id: 'rechao', icon: '🥘', name: '百元熱炒店', tag: '豪邁社交' },
+                        { id: 'garbage_truck', icon: '🎶', name: '少女的祈禱垃圾車', tag: '社區聚會' },
+                        { id: 'bubble_tea', icon: '🧋', name: '珍珠奶茶', tag: '逛街標配' }
+                    ],
+                    distortions: [
+                        {
+                            id: 'harbor_breeze',
+                            icon: '🌊🌅',
+                            title: '夕陽西下，港灣吹起涼爽海風',
+                            contextHint: '白天太熱，高雄人喜歡在傍晚太陽下山後出門活動，沿著輕軌或港邊吹風。',
+                            options: [
+                                { text: '搭輕軌到駁二大港橋看夕陽，接著轉戰夜市邊走邊吃蚵仔煎與木瓜牛奶', isIdeal: true, feedback: '完美的高雄傍晚路線！吹海風＋逛夜市最對味。' },
+                                { text: '在沒有冷氣的鐵皮屋裡穿羽絨衣喝熱可可', isIdeal: false, feedback: '高雄傍晚依然溫暖，穿羽絨衣會熱壞的！' },
+                                { text: '去運河邊吃冷起司三明治配牛奶', isIdeal: false, feedback: '高雄晚上有數不盡的熱騰騰小吃，才不會只吃冷三明治。' }
+                            ]
+                        },
+                        {
+                            id: 'rechao_culture',
+                            icon: '🍻🥢',
+                            title: '朋友相約下班吃晚餐順便聯絡感情',
+                            contextHint: '高雄人熱情好客，聚餐喜歡點滿一桌熱騰騰的菜餚分食。',
+                            options: [
+                                { text: '坐在騎樓矮桌旁吃現炒海產與三杯雞，舉起玻璃杯喊一聲「乾杯！」', isIdeal: true, feedback: '超級道地！台式熱炒的煙火氣與人情味表露無遺。' },
+                                { text: '每個人各自點一盤沙拉分開坐，安靜吃完各自離開', isIdeal: false, feedback: '這完全不符合高雄熱鬧分享的聚餐文化。' },
+                                { text: '站在路邊只喝一杯水聊十分鐘就解散', isIdeal: false, feedback: '在高雄聚會通常會坐下來好好吃一頓豐盛的！' }
+                            ]
+                        }
+                    ]
+                }
+            },
+            {
+                id: 'NIGHT',
+                time: '23:00',
+                label: 'NIGHT',
+                theme: '休閒 / 私人生活',
+                khhBuildsAms: {
+                    targetCity: 'AMSTERDAM',
+                    builder: 'KAOHSIUNG',
+                    defender: 'AMSTERDAM',
+                    prompt: '深夜十一點，阿姆斯特丹的運河燈火倒映在水面，城市進入靜謐而自由的私人時光。',
+                    signifiers: [
+                        { id: 'canal_lights', icon: '✨', name: '運河夜燈', tag: '靜謐美學' },
+                        { id: 'open_curtain', icon: '🪟', name: '不拉窗簾的客廳', tag: '荷蘭文化' },
+                        { id: 'mint_tea', icon: '🌿', name: '新鮮薄荷茶', tag: '睡前放鬆' },
+                        { id: 'night_bike', icon: '🚲', name: '深夜單車燈', tag: '安全返家' },
+                        { id: 'vinyl', icon: '🎶', name: '黑膠與爵士', tag: '居家氛圍' },
+                        { id: 'bridge', icon: '🌉', name: '瘦橋夜景', tag: '城市地標' }
+                    ],
+                    distortions: [
+                        {
+                            id: 'no_curtains',
+                            icon: '🕯️🪟',
+                            title: '經過運河屋時，發現家家戶戶都沒拉窗簾',
+                            contextHint: '源於喀爾文教派「坦蕩無不可告人」的傳統，荷蘭人喜歡展示溫馨的居家燈光設計。',
+                            options: [
+                                { text: '在溫暖黃光的客廳裡泡一杯新鮮薄荷茶，點起蠟燭看書或聽音樂放鬆', isIdeal: true, feedback: '深刻理解荷蘭的「Gezelligheid（溫馨舒適）」居家生活哲學！' },
+                                { text: '下樓去 24 小時營業的街角超市買現煮鹹酥雞', isIdeal: false, feedback: '阿姆斯特丹晚上十點後絕大多數商店與餐廳都已打烊，沒有深夜小吃攤。' },
+                                { text: '在客廳開超大聲的卡拉 OK 唱到凌晨三點', isIdeal: false, feedback: '荷蘭老房子隔音較差，深夜非常重視安靜與鄰里尊重。' }
+                            ]
+                        },
+                        {
+                            id: 'night_ride',
+                            icon: '🔦🚲',
+                            title: '準備騎單車穿過無人的老城區回家',
+                            contextHint: '在荷蘭深夜騎單車，前後車燈若沒亮會被警察開罰單。',
+                            options: [
+                                { text: '確認單車前後車燈閃亮，吹著微風沿著石板路與運河燈影安靜騎回家', isIdeal: true, feedback: '安全又道地！車燈是阿姆斯特丹夜騎族的必備守則。' },
+                                { text: '在運河裡游泳捷徑回家', isIdeal: false, feedback: '深夜的運河水溫極低且船隻多，非常危險。' },
+                                { text: '攔一輛路邊的雙層觀光巴士', isIdeal: false, feedback: '觀光巴士白天就收班囉！' }
+                            ]
+                        }
+                    ]
+                },
+                amsBuildsKhh: {
+                    targetCity: 'KAOHSIUNG',
+                    builder: 'AMSTERDAM',
+                    defender: 'KAOHSIUNG',
+                    prompt: '深夜十一點，高雄的暑氣完全消退，屬於夜貓子的宵夜與私人時光正要開始。',
+                    signifiers: [
+                        { id: 'salty_chicken', icon: '🍗', name: '現炸鹹酥雞', tag: '罪惡宵夜' },
+                        { id: 'convenience', icon: '🏪', name: '24H 便利商店', tag: '深夜燈塔' },
+                        { id: 'shoushan', icon: '🌃', name: '壽山忠烈祠夜景', tag: '百萬港景' },
+                        { id: 'soy_milk', icon: '🥛', name: '深夜永和豆漿', tag: '國民宵夜' },
+                        { id: 'shrimp_fishing', icon: '🦐', name: '室內釣蝦場', tag: '在地娛樂' },
+                        { id: 'ac_blanket', icon: '🛌', name: '冷氣配涼被', tag: '南國睡眠' }
+                    ],
+                    distortions: [
+                        {
+                            id: 'midnight_craving',
+                            icon: '🤤🧄',
+                            title: '深夜十一點肚子突然餓了，想吃點熱的',
+                            contextHint: '台灣擁有全球最密集的 24 小時便利商店與深夜宵夜文化，半夜依然充滿煙火氣。',
+                            options: [
+                                { text: '騎機車到巷口點一份加九層塔與蒜片的鹹酥雞，順便去超商買瓶無糖綠茶', isIdeal: true, feedback: '滿分！九層塔＋蒜片鹹酥雞配無糖綠茶，是高雄深夜最高級的享受。' },
+                                { text: '因為所有店都關門了，只能餓著肚子喝自來水', isIdeal: false, feedback: '在高雄半夜絕對不會餓肚子，宵夜選擇多到讓人選擇困難！' },
+                                { text: '在家裡壁爐生火烤起司', isIdeal: false, feedback: '高雄的住宅幾乎沒有壁爐，天氣也完全不需要生火。' }
+                            ]
+                        },
+                        {
+                            id: 'night_view',
+                            icon: '🌉🛵',
+                            title: '睡前想吹吹風、看看整座城市的燈火',
+                            contextHint: '高雄有山有海有港，騎車上山看夜景非常方便。',
+                            options: [
+                                { text: '騎車上壽山觀景台俯瞰整個高雄港與愛河灣的璀璨燈火，再回家吹冷氣睡覺', isIdeal: true, feedback: '完美收尾！壽山夜景是高雄人深夜散心的秘密基地。' },
+                                { text: '划獨木舟橫渡台灣海峽', isIdeal: false, feedback: '這個夜間活動難度太高了！' },
+                                { text: '去百貨公司逛街血拼到凌晨兩點', isIdeal: false, feedback: '台灣百貨公司晚上十點就打烊囉，夜生活都在街頭與宵夜攤。' }
+                            ]
+                        }
+                    ]
+                }
+            }
+        ];
+
+        /**
+         * 遊戲全域狀態管理 (In-Memory State)
+         */
+        let gameState = {
+            currentRoundIndex: 0,
+            subTurn: 'KHH_BUILDS_AMS',
+            phase: 'TRANSMIT',
+            selectedSignifiers: [],
+            selectedDistortion: null,
+            chosenOptionIndex: null,
+            scores: {
+                khh: 0,
+                ams: 0
+            },
+            history: {
+                amsDay: [],
+                khhDay: []
+            }
+        };
+
+        /**
+         * 切換主視圖 (landing / game / result)
+         */
+        function switchView(viewName) {
+            document.getElementById('view-landing').classList.add('hidden');
+            document.getElementById('view-game').classList.add('hidden');
+            document.getElementById('view-result').classList.add('hidden');
+
+            document.getElementById(`view-${viewName}`).classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        /**
+         * 顯示自訂通知提示 (取代 alert)
+         */
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            const text = document.getElementById('toast-message');
+            text.textContent = msg;
+            box.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                box.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        /**
+         * 初始化並開始新遊戲
+         */
+        function startNewGame() {
+            const activeRoom = document.getElementById('live-room-input').value.trim().toUpperCase() || 'KHH-AMS-01';
+            document.getElementById('room-id-display').textContent = activeRoom;
+
+            gameState = {
+                currentRoundIndex: 0,
+                subTurn: 'KHH_BUILDS_AMS',
+                phase: 'TRANSMIT',
+                selectedSignifiers: [],
+                selectedDistortion: null,
+                chosenOptionIndex: null,
+                scores: { khh: 0, ams: 0 },
+                history: { amsDay: [], khhDay: [] }
+            };
+
+            switchView('game');
+            renderGameStage();
+            showToast('雙城對戰已啟動！由高雄玩家率先建構阿姆斯特丹的早晨。');
+        }
+
+        /**
+         * 取得當前子回合的題目資料
+         */
+        function getCurrentScenario() {
+            const round = GAME_ROUNDS[gameState.currentRoundIndex];
+            return gameState.subTurn === 'KHH_BUILDS_AMS' ? round.khhBuildsAms : round.amsBuildsKhh;
+        }
+
+        /**
+         * 渲染頂部時段進度與分數
+         */
+        function updateHeaderHUD() {
+            document.getElementById('score-khh').textContent = gameState.scores.khh;
+            document.getElementById('score-ams').textContent = gameState.scores.ams;
+
+            const dotsContainer = document.getElementById('timeline-dots');
+            dotsContainer.innerHTML = GAME_ROUNDS.map((r, idx) => {
+                const isActive = idx === gameState.currentRoundIndex;
+                const isPast = idx < gameState.currentRoundIndex;
+                let badgeClass = 'bg-bgDark text-gray-500 border-borderDark';
+                if (isActive) badgeClass = 'bg-white text-bgDark border-white font-bold';
+                else if (isPast) badgeClass = 'bg-cardDark text-gray-300 border-gray-600';
+
+                return `<span class="px-2 py-0.5 rounded text-[11px] font-mono border ${badgeClass}">${r.time} ${r.id}</span>`;
+            }).join('');
+        }
+
+        /**
+         * 核心渲染器：根據目前 phase 繪製對應的遊戲互動介面
+         */
+        function renderGameStage() {
+            updateHeaderHUD();
+            const arena = document.getElementById('game-arena');
+            const round = GAME_ROUNDS[gameState.currentRoundIndex];
+            const scenario = getCurrentScenario();
+
+            const isKhhBuilder = scenario.builder === 'KAOHSIUNG';
+            const builderColor = isKhhBuilder ? 'text-khhBlue' : 'text-amsLime';
+            const builderBg = isKhhBuilder ? 'bg-khhBlue' : 'bg-amsLime';
+            const builderBorder = isKhhBuilder ? 'border-khhBlue/40' : 'border-amsLime/40';
+            const defenderColor = isKhhBuilder ? 'text-amsLime' : 'text-khhBlue';
+            const targetCityColor = scenario.targetCity === 'AMSTERDAM' ? 'text-amsLime' : 'text-khhBlue';
+
+            const phases = [
+                { key: 'TRANSMIT', num: '01', name: 'TRANSMIT 創造訊息', actor: `${scenario.builder} 玩家` },
+                { key: 'DISTORT', num: '02', name: 'DISTORT 在地干擾', actor: `${scenario.defender} 玩家` },
+                { key: 'ASSIMILATE', num: '03', name: 'ASSIMILATE 吸收整合', actor: `${scenario.builder} 玩家` }
+            ];
+
+            const phaseHeaderHTML = `
+                <div class="grid grid-cols-3 gap-2 sm:gap-4 mb-6">
+                    ${phases.map(p => {
+                        const isCurrent = gameState.phase === p.key || (gameState.phase === 'FEEDBACK' && p.key === 'ASSIMILATE');
+                        return `
+                            <div class="p-3 rounded-xl border ${isCurrent ? 'bg-cardDark border-white/60 shadow-lg' : 'bg-bgDark/60 border-borderDark opacity-50'} transition">
+                                <div class="flex items-center justify-between text-[11px] font-mono text-gray-400">
+                                    <span>STEP ${p.num}</span>
+                                    <span class="hidden sm:inline">${p.actor}</span>
+                                </div>
+                                <div class="text-xs sm:text-sm font-bold text-white mt-1 truncate">${p.name}</div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+
+            if (gameState.phase === 'TRANSMIT') {
+                arena.innerHTML = `
+                    ${phaseHeaderHTML}
+                    <div class="bg-cardDark border ${builderBorder} rounded-2xl p-6 sm:p-8 space-y-6 animate-fade-in">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-borderDark pb-5">
+                            <div>
+                                <div class="inline-flex items-center space-x-2 text-xs font-mono uppercase tracking-wider ${builderColor} mb-1">
+                                    <span>輪到 ${scenario.builder} 玩家操作</span>
+                                    <span>•</span>
+                                    <span>${round.time} ${round.label} (${round.theme})</span>
+                                </div>
+                                <h2 class="text-2xl sm:text-3xl font-display font-bold text-white">
+                                    建構 <span class="${targetCityColor}">${scenario.targetCity}</span> 的${round.theme}
+                                </h2>
+                                <p class="text-sm text-gray-400 mt-1">${scenario.prompt}</p>
+                            </div>
+                            <div class="bg-bgDark border border-borderDark px-4 py-2.5 rounded-xl text-center shrink-0">
+                                <div class="text-[11px] font-mono text-gray-400">已選擇能指符號</div>
+                                <div class="text-xl font-mono font-bold text-white">
+                                    <span class="${builderColor}">${gameState.selectedSignifiers.length}</span> / 3
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+                            ${scenario.signifiers.map(item => {
+                                const isSelected = gameState.selectedSignifiers.some(s => s.id === item.id);
+                                return `
+                                    <button onclick="toggleSignifier('${item.id}')" 
+                                        class="p-4 sm:p-5 rounded-xl border text-left transition-all flex flex-col justify-between h-32 sm:h-36
+                                        ${isSelected 
+                                            ? `bg-bgDark border-2 ${isKhhBuilder ? 'border-khhBlue glow-blue' : 'border-amsLime glow-lime'} scale-[1.02]` 
+                                            : 'bg-bgDark/50 border-borderDark hover:border-gray-500'}">
+                                        <div class="flex items-start justify-between">
+                                            <span class="text-3xl sm:text-4xl">${item.icon}</span>
+                                            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-cardDark text-gray-400 border border-borderDark">
+                                                ${item.tag}
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <div class="font-bold text-white text-sm sm:text-base">${item.name}</div>
+                                            <div class="text-[11px] font-mono ${isSelected ? builderColor : 'text-gray-500'} mt-0.5">
+                                                ${isSelected ? '✓ 已加入生活切片' : '+ 點擊選取符號'}
+                                            </div>
+                                        </div>
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+
+                        <div class="flex items-center justify-between pt-4 border-t border-borderDark">
+                            <div class="text-xs text-gray-400">
+                                提示：選出 3 個你認為最能代表此時段的元素，傳送給 <strong class="text-white">${scenario.defender}</strong> 玩家。
+                            </div>
+                            <button onclick="submitTransmit()" 
+                                class="px-6 py-3 rounded-xl font-bold text-sm sm:text-base transition flex items-center gap-2
+                                ${gameState.selectedSignifiers.length === 3 
+                                    ? `${builderBg} text-bgDark hover:opacity-90 shadow-lg` 
+                                    : 'bg-gray-800 text-gray-500 cursor-not-allowed'}">
+                                <span>TRANSMIT 傳送訊息</span>
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            else if (gameState.phase === 'DISTORT') {
+                arena.innerHTML = `
+                    ${phaseHeaderHTML}
+                    <div class="bg-cardDark border border-borderDark rounded-2xl p-6 sm:p-8 space-y-6 animate-fade-in">
+                        <div class="border-b border-borderDark pb-5">
+                            <div class="inline-flex items-center space-x-2 text-xs font-mono uppercase tracking-wider ${defenderColor} mb-1">
+                                <span>請交棒給 ${scenario.defender} 在地玩家</span>
+                                <span>•</span>
+                                <span>STEP 02 / DISTORT 文化攻防</span>
+                            </div>
+                            <h2 class="text-2xl sm:text-3xl font-display font-bold text-white">
+                                為對方的想像加入「真實在地變數」
+                            </h2>
+                            <p class="text-sm text-gray-400 mt-1">
+                                ${scenario.builder} 玩家為你的城市組合了以下三個符號，請選擇一個真實的突發狀況或在地潛規則來考驗他！
+                            </p>
+                        </div>
+
+                        <div class="bg-bgDark border border-borderDark rounded-xl p-4">
+                            <div class="text-xs font-mono text-gray-400 mb-3">RECEIVED SIGNIFIERS // 對手建構的初始情境：</div>
+                            <div class="grid grid-cols-3 gap-3">
+                                ${gameState.selectedSignifiers.map(s => `
+                                    <div class="bg-cardDark border border-borderDark rounded-lg p-3 flex items-center space-x-3">
+                                        <span class="text-2xl">${s.icon}</span>
+                                        <div>
+                                            <div class="text-xs sm:text-sm font-bold text-white">${s.name}</div>
+                                            <div class="text-[10px] font-mono text-gray-400">${s.tag}</div>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+
+                        <div class="space-y-3">
+                            <div class="text-xs font-mono text-gray-300">選擇一項在地干擾變數 (DISTORTION)：</div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                ${scenario.distortions.map((d, idx) => {
+                                    const isChosen = gameState.selectedDistortion && gameState.selectedDistortion.id === d.id;
+                                    return `
+                                        <button onclick="selectDistortion(${idx})" 
+                                            class="p-5 rounded-xl border text-left transition-all space-y-2
+                                            ${isChosen 
+                                                ? 'bg-bgDark border-2 border-amber-400 shadow-lg shadow-amber-400/10' 
+                                                : 'bg-bgDark/60 border-borderDark hover:border-gray-500'}">
+                                            <div class="flex items-center justify-between">
+                                                <span class="text-3xl">${d.icon}</span>
+                                                <span class="text-xs font-mono px-2.5 py-1 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                                                    在地脈絡干擾
+                                                </span>
+                                            </div>
+                                            <div class="font-bold text-white text-base sm:text-lg pt-1">${d.title}</div>
+                                            <p class="text-xs text-gray-400 leading-relaxed">${d.contextHint}</p>
+                                        </button>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end pt-4 border-t border-borderDark">
+                            <button onclick="submitDistort()" 
+                                class="px-6 py-3 rounded-xl font-bold text-sm sm:text-base transition flex items-center gap-2
+                                ${gameState.selectedDistortion 
+                                    ? 'bg-amber-400 text-bgDark hover:bg-amber-300 shadow-lg' 
+                                    : 'bg-gray-800 text-gray-500 cursor-not-allowed'}">
+                                <span>釋放變數並回傳給 ${scenario.builder} 玩家</span>
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            else if (gameState.phase === 'ASSIMILATE') {
+                const dist = gameState.selectedDistortion;
+                arena.innerHTML = `
+                    ${phaseHeaderHTML}
+                    <div class="bg-cardDark border ${builderBorder} rounded-2xl p-6 sm:p-8 space-y-6 animate-fade-in">
+                        <div class="border-b border-borderDark pb-5">
+                            <div class="inline-flex items-center space-x-2 text-xs font-mono uppercase tracking-wider ${builderColor} mb-1">
+                                <span>請交回給 ${scenario.builder} 玩家</span>
+                                <span>•</span>
+                                <span>STEP 03 / ASSIMILATE 吸收與整合</span>
+                            </div>
+                            <h2 class="text-2xl sm:text-3xl font-display font-bold text-white">
+                                面對突發在地變數，你該如何完成這個時段？
+                            </h2>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 bg-bgDark border border-borderDark rounded-xl p-4 sm:p-5">
+                            <div class="md:col-span-5 space-y-2 border-b md:border-b-0 md:border-r border-borderDark pb-4 md:pb-0 md:pr-4">
+                                <div class="text-[11px] font-mono text-gray-400">你的初始符號組合：</div>
+                                <div class="flex flex-wrap gap-2">
+                                    ${gameState.selectedSignifiers.map(s => `
+                                        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cardDark border border-borderDark text-xs text-white">
+                                            <span>${s.icon}</span>
+                                            <span>${s.name}</span>
+                                        </span>
+                                    `).join('')}
+                                </div>
+                            </div>
+                            <div class="md:col-span-7 flex items-start space-x-3">
+                                <span class="text-3xl shrink-0">${dist.icon}</span>
+                                <div>
+                                    <div class="text-[11px] font-mono text-amber-400 uppercase">INCOMING DISTORTION // ${scenario.defender} 玩家加入了變數：</div>
+                                    <div class="font-bold text-white text-base mt-0.5">${dist.title}</div>
+                                    <p class="text-xs text-gray-400 mt-1">請根據你對 ${scenario.targetCity} 文化的理解，選擇最符合當地生活邏輯的應對方式！</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-3">
+                            <div class="text-xs font-mono text-gray-300">選擇最合理的生活情境整合 (CULTURAL INTERPRETATION)：</div>
+                            <div class="space-y-3">
+                                ${dist.options.map((opt, idx) => {
+                                    const isSelected = gameState.chosenOptionIndex === idx;
+                                    return `
+                                        <button onclick="selectAssimilateOption(${idx})" 
+                                            class="w-full p-4 sm:p-5 rounded-xl border text-left transition-all flex items-center justify-between gap-4
+                                            ${isSelected 
+                                                ? `bg-bgDark border-2 ${isKhhBuilder ? 'border-khhBlue' : 'border-amsLime'}` 
+                                                : 'bg-bgDark/50 border-borderDark hover:border-gray-500'}">
+                                            <div class="flex items-center space-x-3 sm:space-x-4">
+                                                <span class="w-7 h-7 rounded-full border border-gray-600 flex items-center justify-center font-mono text-xs shrink-0 ${isSelected ? `${builderBg} text-bgDark border-transparent font-bold` : 'text-gray-400'}">
+                                                    ${String.fromCharCode(65 + idx)}
+                                                </span>
+                                                <span class="text-sm sm:text-base text-white font-medium">${opt.text}</span>
+                                            </div>
+                                        </button>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end pt-4 border-t border-borderDark">
+                            <button onclick="submitAssimilate()" 
+                                class="px-6 py-3 rounded-xl font-bold text-sm sm:text-base transition flex items-center gap-2
+                                ${gameState.chosenOptionIndex !== null 
+                                    ? `${builderBg} text-bgDark hover:opacity-90 shadow-lg` 
+                                    : 'bg-gray-800 text-gray-500 cursor-not-allowed'}">
+                                <span>確認情境並計算理解分數</span>
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            else if (gameState.phase === 'FEEDBACK') {
+                const lastRecord = isKhhBuilder 
+                    ? gameState.history.amsDay[gameState.history.amsDay.length - 1]
+                    : gameState.history.khhDay[gameState.history.khhDay.length - 1];
+
+                const isLastSubTurnOfGame = (gameState.currentRoundIndex === GAME_ROUNDS.length - 1) && (gameState.subTurn === 'AMS_BUILDS_KHH');
+
+                arena.innerHTML = `
+                    ${phaseHeaderHTML}
+                    <div class="bg-cardDark border border-borderDark rounded-2xl p-6 sm:p-8 space-y-6 animate-fade-in">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-borderDark pb-5">
+                            <div>
+                                <div class="text-xs font-mono text-gray-400 uppercase">ASSIMILATION SCORE // 本回合理解結算</div>
+                                <h2 class="text-2xl sm:text-3xl font-display font-bold text-white mt-1">
+                                    ${scenario.targetCity} — ${round.label} (${round.time}) 完成！
+                                </h2>
+                            </div>
+                            <div class="bg-bgDark border border-borderDark px-5 py-3 rounded-xl text-right">
+                                <div class="text-xs font-mono text-gray-400">本時段得分</div>
+                                <div class="text-3xl font-mono font-bold ${builderColor}">+${lastRecord.score} <span class="text-sm text-gray-500">/ 100</span></div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-3 sm:gap-4">
+                            <div class="bg-bgDark border border-borderDark rounded-xl p-4 text-center">
+                                <div class="text-xs text-gray-400">符號辨識 (30)</div>
+                                <div class="text-xl sm:text-2xl font-mono font-bold text-white mt-1">${lastRecord.breakdown.signifier}</div>
+                            </div>
+                            <div class="bg-bgDark border border-borderDark rounded-xl p-4 text-center">
+                                <div class="text-xs text-gray-400">文化理解 (40)</div>
+                                <div class="text-xl sm:text-2xl font-mono font-bold ${lastRecord.isIdeal ? 'text-emerald-400' : 'text-amber-400'} mt-1">${lastRecord.breakdown.culture}</div>
+                            </div>
+                            <div class="bg-bgDark border border-borderDark rounded-xl p-4 text-center">
+                                <div class="text-xs text-gray-400">情境整合 (30)</div>
+                                <div class="text-xl sm:text-2xl font-mono font-bold text-white mt-1">${lastRecord.breakdown.integration}</div>
+                            </div>
+                        </div>
+
+                        <div class="bg-bgDark/80 border ${lastRecord.isIdeal ? 'border-emerald-500/40' : 'border-amber-500/40'} rounded-xl p-5 space-y-2">
+                            <div class="flex items-center space-x-2 text-xs font-mono ${lastRecord.isIdeal ? 'text-emerald-400' : 'text-amber-400'}">
+                                <span>${lastRecord.isIdeal ? '★ 深度文化共鳴' : '◈ 跨文化趣味碰撞'}</span>
+                            </div>
+                            <p class="text-sm sm:text-base text-white font-medium">${lastRecord.feedback}</p>
+                            <p class="text-xs text-gray-400 pt-1">
+                                你的最終選擇：「${lastRecord.chosenText}」
+                            </p>
+                        </div>
+
+                        <div class="flex justify-end pt-4 border-t border-borderDark">
+                            <button onclick="advanceToNextTurn()" class="px-8 py-3.5 rounded-xl bg-white text-bgDark font-bold text-sm sm:text-base hover:bg-gray-200 transition flex items-center gap-2">
+                                <span>${isLastSubTurnOfGame ? '生成雙城一日視覺作品' : (gameState.subTurn === 'KHH_BUILDS_AMS' ? '交換角色：輪到阿姆斯特丹建構高雄' : '進入下一個城市時段')}</span>
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function toggleSignifier(signifierId) {
+            const scenario = getCurrentScenario();
+            const item = scenario.signifiers.find(s => s.id === signifierId);
+            const existsIndex = gameState.selectedSignifiers.findIndex(s => s.id === signifierId);
+
+            if (existsIndex > -1) {
+                gameState.selectedSignifiers.splice(existsIndex, 1);
+            } else {
+                if (gameState.selectedSignifiers.length >= 3) {
+                    showToast('每個時段最多選擇 3 個代表性符號！');
+                    return;
+                }
+                gameState.selectedSignifiers.push(item);
+            }
+            renderGameStage();
+        }
+
+        function submitTransmit() {
+            if (gameState.selectedSignifiers.length !== 3) {
+                showToast('請先選滿 3 個城市符號再傳送！');
+                return;
+            }
+            gameState.phase = 'DISTORT';
+            renderGameStage();
+            showToast('訊息已傳送！請對手加入在地文化變數。');
+        }
+
+        function selectDistortion(index) {
+            const scenario = getCurrentScenario();
+            gameState.selectedDistortion = scenario.distortions[index];
+            renderGameStage();
+        }
+
+        function submitDistort() {
+            if (!gameState.selectedDistortion) {
+                showToast('請選擇一項在地干擾變數！');
+                return;
+            }
+            gameState.phase = 'ASSIMILATE';
+            renderGameStage();
+            showToast('在地變數已注入！請原玩家重新解讀情境。');
+        }
+
+        function selectAssimilateOption(index) {
+            gameState.chosenOptionIndex = index;
+            renderGameStage();
+        }
+
+        function submitAssimilate() {
+            if (gameState.chosenOptionIndex === null) {
+                showToast('請選擇一個生活情境解讀！');
+                return;
+            }
+
+            const round = GAME_ROUNDS[gameState.currentRoundIndex];
+            const chosenOption = gameState.selectedDistortion.options[gameState.chosenOptionIndex];
+
+            const breakdown = {
+                signifier: 30,
+                culture: chosenOption.isIdeal ? 40 : 20,
+                integration: chosenOption.isIdeal ? 30 : 20
+            };
+            const totalRoundScore = breakdown.signifier + breakdown.culture + breakdown.integration;
+
+            const record = {
+                roundId: round.id,
+                time: round.time,
+                label: round.label,
+                signifiers: [...gameState.selectedSignifiers],
+                distortion: gameState.selectedDistortion,
+                chosenText: chosenOption.text,
+                feedback: chosenOption.feedback,
+                isIdeal: chosenOption.isIdeal,
+                breakdown: breakdown,
+                score: totalRoundScore
+            };
+
+            if (gameState.subTurn === 'KHH_BUILDS_AMS') {
+                gameState.scores.khh += totalRoundScore;
+                gameState.history.amsDay.push(record);
+            } else {
+                gameState.scores.ams += totalRoundScore;
+                gameState.history.khhDay.push(record);
+            }
+
+            gameState.phase = 'FEEDBACK';
+            renderGameStage();
+        }
+
+        function advanceToNextTurn() {
+            gameState.selectedSignifiers = [];
+            gameState.selectedDistortion = null;
+            gameState.chosenOptionIndex = null;
+
+            if (gameState.subTurn === 'KHH_BUILDS_AMS') {
+                gameState.subTurn = 'AMS_BUILDS_KHH';
+                gameState.phase = 'TRANSMIT';
+                renderGameStage();
+                showToast('角色互換！現在由阿姆斯特丹玩家建構高雄的此時段。');
+            } else {
+                if (gameState.currentRoundIndex < GAME_ROUNDS.length - 1) {
+                    gameState.currentRoundIndex += 1;
+                    gameState.subTurn = 'KHH_BUILDS_AMS';
+                    gameState.phase = 'TRANSMIT';
+                    renderGameStage();
+                    showToast(`進入下一時段：${GAME_ROUNDS[gameState.currentRoundIndex].time} ${GAME_ROUNDS[gameState.currentRoundIndex].label}`);
+                } else {
+                    renderFinalResult();
+                }
+            }
+        }
+
+        function renderFinalResult() {
+            switchView('result');
+
+            const khhScore = gameState.scores.khh;
+            const amsScore = gameState.scores.ams;
+            const headline = document.getElementById('winner-headline');
+            const subtext = document.getElementById('winner-subtext');
+
+            if (khhScore > amsScore) {
+                headline.innerHTML = `<span class="text-khhBlue">KAOHSIUNG 玩家</span> 展現了更深度的跨城理解！`;
+                subtext.textContent = `高雄玩家以 ${khhScore} 分領先阿姆斯特丹玩家的 ${amsScore} 分，成功透過符號重組了阿姆斯特丹的完整一日。`;
+            } else if (amsScore > khhScore) {
+                headline.innerHTML = `<span class="text-amsLime">AMSTERDAM 玩家</span> 展現了更深度的跨城理解！`;
+                subtext.textContent = `阿姆斯特丹玩家以 ${amsScore} 分領先高雄玩家的 ${khhScore} 分，完美融入了南台灣的港都生活節奏。`;
+            } else {
+                headline.innerHTML = `雙城達成完美共鳴！平手 (${khhScore} : ${amsScore})`;
+                subtext.textContent = `兩座城市在四個時段中展現了同等的文化同理心，共同完成了最平衡的雙城生活紀錄。`;
+            }
+
+            const container = document.getElementById('final-posters-container');
+            container.innerHTML = `
+                ${buildPosterHTML('AMSTERDAM', "through Kaohsiung's eyes", 'text-amsLime', 'border-amsLime/40', gameState.history.amsDay, khhScore)}
+                ${buildPosterHTML('KAOHSIUNG', "through Amsterdam's eyes", 'text-khhBlue', 'border-khhBlue/40', gameState.history.khhDay, amsScore)}
+            `;
+        }
+
+        function buildPosterHTML(cityTitle, subtitle, accentTextClass, borderAccentClass, dayRecords, totalScore) {
+            return `
+                <div class="bg-[#18191C] border ${borderAccentClass} rounded-2xl p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-2xl">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <h3 class="font-display font-bold text-3xl sm:text-4xl ${accentTextClass} tracking-wide">${cityTitle}</h3>
+                            <p class="text-sm sm:text-base text-gray-400 mt-1">${subtitle}</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded bg-bgDark border border-borderDark text-[10px] font-mono text-gray-400">
+                            SIGNIFIER // 2026
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        ${dayRecords.map(rec => `
+                            <div class="bg-[#22252A] border border-borderDark rounded-xl p-3.5 flex flex-col justify-between space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-mono text-xs font-bold ${accentTextClass}">${rec.roundId === 'EVENING' ? 'PM' : rec.roundId}</span>
+                                    <span class="font-mono text-[10px] text-gray-500">${rec.time}</span>
+                                </div>
+                                <div class="flex justify-center space-x-1 text-xl py-1">
+                                    ${rec.signifiers.map(s => `<span title="${s.name}">${s.icon}</span>`).join('')}
+                                </div>
+                                <div class="border-t border-borderDark/80 pt-2">
+                                    <div class="text-[10px] font-mono text-amber-400 truncate" title="${rec.distortion.title}">
+                                        ${rec.distortion.icon} 變數已整合
+                                    </div>
+                                    <div class="text-[11px] font-mono text-gray-300 mt-0.5">
+                                        +${rec.score} PTS
+                                    </div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <div class="bg-bgDark/70 border border-borderDark rounded-xl p-4 space-y-2.5">
+                        <div class="text-[11px] font-mono text-gray-400 uppercase">CO-CREATED DAILY NARRATIVE // 雙城共創生活切片</div>
+                        <div class="space-y-2 text-xs text-gray-300">
+                            ${dayRecords.map(rec => `
+                                <div class="flex items-start space-x-2">
+                                    <span class="font-mono ${accentTextClass} shrink-0">[${rec.time}]</span>
+                                    <span>${rec.chosenText}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between border-t border-borderDark pt-4 font-mono">
+                        <span class="text-xs sm:text-sm font-bold text-white tracking-wider">DAY COMPLETED / SCORE</span>
+                        <span class="text-xl sm:text-2xl font-bold ${accentTextClass}">${totalScore} <span class="text-xs text-gray-500">/ 400</span></span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function copySummaryToClipboard() {
+            const text = `【SIGNIFIER // CITY TO CITY 雙城符號攻防戰報】\n` +
+                         `高雄玩家 (建構 Amsterdam): ${gameState.scores.khh} / 400 分\n` +
+                         `阿姆斯特丹玩家 (建構 Kaohsiung): ${gameState.scores.ams} / 400 分\n` +
+                         `透過符號交換城市視角，我們完成了彼此的一天！`;
+
+            const tempInput = document.createElement('textarea');
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showToast('雙城一日戰報已複製到剪貼簿！');
+            } catch (err) {
+                showToast('複製失敗，請手動選取文字。');
+            }
+            document.body.removeChild(tempInput);
+        }
+
+        window.onload = function() {
+            switchView('landing');
+        };
+    </script>
+</body>
+</html>
